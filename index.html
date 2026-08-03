@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Theatre Tracker — Shift &amp; Surgical Activity</title>
+
+<!-- ============================================================= -->
+<!--  STEP 1 OF 1 FOR THE FRONTEND: paste your deployed Apps Script -->
+<!--  Web App /exec URL between the quotes below, then save.        -->
+<!-- ============================================================= -->
+<script>
+  const SCRIPT_URL = "PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE";
+</script>
+
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --ink:#0F172A; --ink-soft:#1E293B; --paper:#F4F6F9; --surface:#FFFFFF;
+    --line:#E4E9F0; --muted:#64748B; --teal:#0E7C86; --teal-dark:#0A5960;
+    --neuro:#6366F1; --spines:#0E7C86; --ent:#D97706; --emergency:#E11D48; --other:#64748B;
+  }
+  *{ box-sizing:border-box; }
+  body{ font-family:'Inter',system-ui,sans-serif; background:var(--paper); color:var(--ink); margin:0; }
+  h1,h2,h3,.font-display{ font-family:'Space Grotesk','Inter',sans-serif; }
+  .tnum{ font-variant-numeric:tabular-nums; font-feature-settings:"tnum"; }
+  .mono-code{ font-family:'Space Grotesk',monospace; letter-spacing:.02em; }
+
+  /* ---- app shell ---- */
+  .topbar{ background:var(--ink); color:#fff; }
+  .brand-badge{ background:var(--teal); box-shadow:0 0 0 3px rgba(14,124,134,.25); }
+  .navbtn{ color:#cbd5e1; border-radius:8px; padding:.4rem .8rem; font-weight:500; font-size:.9rem; transition:background .15s,color .15s; }
+  .navbtn:hover{ background:rgba(255,255,255,.08); color:#fff; }
+  .navbtn.active{ background:var(--teal); color:#fff; }
+
+  .card{ background:var(--surface); border:1px solid var(--line); border-radius:14px; }
+  .btn{ font-weight:600; border-radius:10px; transition:transform .05s, background .15s, box-shadow .15s; }
+  .btn:active{ transform:translateY(1px); }
+  .btn-primary{ background:var(--teal); color:#fff; }
+  .btn-primary:hover{ background:var(--teal-dark); }
+  .btn-ghost{ background:#fff; border:1px solid var(--line); color:var(--ink); }
+  .btn-ghost:hover{ background:#F8FAFC; }
+  .btn-danger{ background:#fff; border:1px solid #FECDD3; color:var(--emergency); }
+  .btn-danger:hover{ background:#FFF1F2; }
+
+  .field label{ font-size:.72rem; font-weight:600; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); display:block; margin-bottom:.3rem; }
+  .field input, .field select, .field textarea{
+    width:100%; border:1px solid var(--line); border-radius:9px; padding:.55rem .65rem; font-size:.92rem; background:#fff; color:var(--ink); outline:none;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus{ border-color:var(--teal); box-shadow:0 0 0 3px rgba(14,124,134,.12); }
+
+  /* ---- specialty coding: the functional through-line ---- */
+  .spec-dot{ width:9px; height:9px; border-radius:50%; display:inline-block; }
+  .spec-pill{ font-size:.68rem; font-weight:600; padding:.12rem .5rem; border-radius:999px; letter-spacing:.02em; }
+
+  /* ---- calendar ---- */
+  .cal-grid{ display:grid; grid-template-columns:repeat(7,1fr); gap:6px; }
+  .cal-dow{ font-size:.7rem; font-weight:600; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); text-align:center; padding-bottom:2px; }
+  .cal-cell{ background:#fff; border:1px solid var(--line); border-radius:10px; min-height:104px; padding:6px; position:relative; cursor:pointer; transition:border-color .12s, box-shadow .12s; overflow:hidden; }
+  .cal-cell:hover{ border-color:var(--teal); box-shadow:0 2px 10px rgba(15,23,42,.06); }
+  .cal-cell.dim{ background:#FAFBFC; }
+  .cal-cell.dim .cal-date{ color:#CBD5E1; }
+  .cal-cell.today{ border-color:var(--ink); box-shadow:inset 0 0 0 1px var(--ink); }
+  .cal-date{ font-size:.8rem; font-weight:600; color:var(--ink-soft); position:absolute; top:6px; right:8px; }
+  .cal-date.is-today{ background:var(--ink); color:#fff; border-radius:6px; padding:0 5px; }
+  .chip{ display:flex; align-items:center; gap:5px; font-size:.72rem; font-weight:600; padding:3px 6px; border-radius:7px; margin-top:20px; color:#fff; line-height:1.15; }
+  .chip.planned{ background:transparent !important; border:1px dashed currentColor; }
+  .chip + .chip{ margin-top:4px; }
+  .chip .chip-thr{ opacity:.9; font-weight:500; }
+
+  /* ---- tag input ---- */
+  .taginput{ display:flex; flex-wrap:wrap; gap:5px; border:1px solid var(--line); border-radius:9px; padding:5px 6px; background:#fff; min-height:42px; align-items:center; }
+  .taginput:focus-within{ border-color:var(--teal); box-shadow:0 0 0 3px rgba(14,124,134,.12); }
+  .tag{ display:inline-flex; align-items:center; gap:5px; background:#EEF4F5; color:var(--teal-dark); border:1px solid #D6E6E7; font-size:.8rem; font-weight:600; padding:.15rem .45rem; border-radius:7px; }
+  .tag button{ border:none; background:none; cursor:pointer; color:var(--teal-dark); font-weight:700; line-height:1; padding:0; }
+  .taginput input{ border:none; outline:none; flex:1; min-width:90px; font-size:.88rem; padding:2px; }
+
+  /* ---- case card ---- */
+  .case-card{ border:1px solid var(--line); border-left:4px solid var(--other); border-radius:11px; padding:12px; background:#FCFDFE; }
+
+  /* ---- analytics bars ---- */
+  .bar-track{ background:#EEF2F7; border-radius:999px; height:9px; overflow:hidden; }
+  .bar-fill{ height:100%; border-radius:999px; }
+  .rank-row{ display:flex; align-items:center; justify-content:space-between; padding:.4rem 0; border-bottom:1px solid #F1F5F9; }
+  .rank-row:last-child{ border-bottom:none; }
+
+  /* ---- modal ---- */
+  .overlay{ position:fixed; inset:0; background:rgba(15,23,42,.5); backdrop-filter:blur(2px); z-index:40; display:flex; align-items:flex-end; justify-content:center; }
+  .sheet{ background:#fff; width:100%; max-width:760px; max-height:92vh; overflow-y:auto; border-radius:18px 18px 0 0; animation:slideUp .22s ease; }
+  @media(min-width:640px){ .overlay{ align-items:center; } .sheet{ border-radius:18px; } }
+  @keyframes slideUp{ from{ transform:translateY(24px); opacity:.6; } to{ transform:translateY(0); opacity:1; } }
+
+  /* ---- toast ---- */
+  #toasts{ position:fixed; top:14px; left:50%; transform:translateX(-50%); z-index:60; display:flex; flex-direction:column; gap:8px; align-items:center; }
+  .toast{ background:var(--ink); color:#fff; padding:.6rem 1rem; border-radius:10px; font-size:.88rem; box-shadow:0 8px 24px rgba(15,23,42,.25); animation:slideUp .2s ease; }
+  .toast.err{ background:var(--emergency); }
+  .toast.ok{ background:var(--teal-dark); }
+
+  .seg{ display:inline-flex; background:#EEF2F7; border-radius:10px; padding:3px; gap:3px; }
+  .seg button{ border:none; background:none; font-size:.82rem; font-weight:600; color:var(--muted); padding:.35rem .7rem; border-radius:7px; cursor:pointer; }
+  .seg button.on{ background:#fff; color:var(--ink); box-shadow:0 1px 3px rgba(15,23,42,.1); }
+
+  .stat-num{ font-family:'Space Grotesk'; font-size:1.9rem; font-weight:700; line-height:1; }
+
+  @media (prefers-reduced-motion: reduce){ *{ animation:none !important; transition:none !important; } }
+  .hidden{ display:none !important; }
+  ::-webkit-scrollbar{ width:10px; height:10px; } ::-webkit-scrollbar-thumb{ background:#CBD5E1; border-radius:8px; border:2px solid var(--paper); }
+</style>
+</head>
+<body>
+
+<div id="toasts"></div>
+
+<!-- ===================== AUTH SCREEN ===================== -->
+<div id="authScreen" class="min-h-screen flex items-center justify-center p-4" style="background:radial-gradient(1200px 500px at 50% -10%, #16303a 0%, #0F172A 55%);">
+  <div class="w-full max-w-md">
+    <div class="text-center mb-6">
+      <div class="brand-badge inline-flex items-center justify-center w-12 h-12 rounded-xl mb-3">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 3v18M3 12h18"/></svg>
+      </div>
+      <h1 class="text-white text-2xl font-semibold">Theatre Tracker</h1>
+      <p class="text-slate-400 text-sm mt-1">Shift &amp; surgical activity log</p>
+    </div>
+
+    <div class="card p-6">
+      <div class="seg w-full mb-5" style="display:flex;">
+        <button id="tabLogin" class="on" style="flex:1;">Sign in</button>
+        <button id="tabRegister" style="flex:1;">Create account</button>
+      </div>
+
+      <div class="space-y-3">
+        <div class="field"><label>Username</label><input id="authUser" autocomplete="username" placeholder="e.g. yasar" /></div>
+        <div class="field"><label>Password</label><input id="authPass" type="password" autocomplete="current-password" placeholder="••••••••" /></div>
+        <div id="authError" class="text-sm text-rose-600 hidden"></div>
+        <button id="authSubmit" class="btn btn-primary w-full py-2.5 mt-1">Sign in</button>
+      </div>
+    </div>
+    <p id="configWarn" class="text-amber-300 text-xs text-center mt-4 hidden">⚠ SCRIPT_URL is not set. Paste your Apps Script Web App URL near the top of index.html.</p>
+  </div>
+</div>
+
+<!-- ===================== APP ===================== -->
+<div id="app" class="hidden min-h-screen">
+  <!-- top bar -->
+  <header class="topbar sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="brand-badge inline-flex items-center justify-center w-8 h-8 rounded-lg">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v18M3 12h18"/></svg>
+        </div>
+        <span class="text-white font-display font-semibold tracking-tight">Theatre Tracker</span>
+      </div>
+      <nav class="flex items-center gap-1">
+        <button class="navbtn active" data-view="calendar">Calendar</button>
+        <button class="navbtn" data-view="analytics">Insights</button>
+        <button class="navbtn" data-view="settings">Settings</button>
+        <button id="logoutBtn" class="navbtn ml-1" title="Sign out">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="display:inline;vertical-align:-2px;"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-5">
+
+    <!-- ============ CALENDAR VIEW ============ -->
+    <section id="view-calendar">
+      <!-- contract hours strip -->
+      <div id="hoursStrip" class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4"></div>
+
+      <div class="card p-4 md:p-5">
+        <div class="flex items-center justify-between mb-4 gap-2">
+          <div class="flex items-center gap-2">
+            <button id="prevMonth" class="btn btn-ghost w-9 h-9 flex items-center justify-center">‹</button>
+            <h2 id="monthLabel" class="font-display text-lg font-semibold min-w-[170px] text-center"></h2>
+            <button id="nextMonth" class="btn btn-ghost w-9 h-9 flex items-center justify-center">›</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="todayBtn" class="btn btn-ghost text-sm px-3 py-2 hidden sm:block">Today</button>
+            <button id="addShiftBtn" class="btn btn-primary text-sm px-3 py-2">+ Log shift</button>
+          </div>
+        </div>
+
+        <div class="cal-grid mb-1">
+          <div class="cal-dow">Mon</div><div class="cal-dow">Tue</div><div class="cal-dow">Wed</div>
+          <div class="cal-dow">Thu</div><div class="cal-dow">Fri</div><div class="cal-dow">Sat</div><div class="cal-dow">Sun</div>
+        </div>
+        <div id="calBody" class="cal-grid"></div>
+
+        <!-- legend -->
+        <div id="calLegend" class="flex flex-wrap gap-x-4 gap-y-1 mt-4 pt-3 border-t" style="border-color:var(--line);"></div>
+      </div>
+    </section>
+
+    <!-- ============ ANALYTICS VIEW ============ -->
+    <section id="view-analytics" class="hidden">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h2 class="font-display text-xl font-semibold">Insights</h2>
+        <div class="seg" id="tfSeg">
+          <button data-tf="week">Week</button>
+          <button data-tf="month" class="on">Month</button>
+          <button data-tf="year">Year</button>
+          <button data-tf="all">All time</button>
+        </div>
+      </div>
+
+      <!-- filters -->
+      <div class="card p-3 mb-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="field"><label>Specialty</label><select id="fSpecialty"></select></div>
+        <div class="field"><label>Surgeon</label><select id="fSurgeon"></select></div>
+        <div class="field"><label>Theatre</label><select id="fTheatre"></select></div>
+      </div>
+
+      <div id="analyticsBody"></div>
+    </section>
+
+    <!-- ============ SETTINGS VIEW ============ -->
+    <section id="view-settings" class="hidden max-w-2xl">
+      <h2 class="font-display text-xl font-semibold mb-4">Settings</h2>
+
+      <div class="card p-5 mb-4">
+        <h3 class="font-semibold mb-1">Weekly pattern</h3>
+        <p class="text-sm text-slate-500 mb-4">Your usual working days. The calendar marks these as <span class="font-medium">planned</span> so you can log what you actually worked over them.</p>
+        <div id="patternDays" class="flex flex-wrap gap-2 mb-4"></div>
+        <div class="field max-w-xs"><label>Default shift type</label>
+          <select id="defaultShiftType">
+            <option>Standard Day</option><option>Twilight</option>
+          </select>
+        </div>
+        <button id="savePattern" class="btn btn-primary text-sm px-4 py-2 mt-4">Save pattern</button>
+      </div>
+
+      <div class="card p-5 mb-4">
+        <h3 class="font-semibold mb-3">Change password</h3>
+        <div class="grid gap-3 max-w-sm">
+          <div class="field"><label>Current password</label><input id="pwCurrent" type="password" /></div>
+          <div class="field"><label>New password</label><input id="pwNew" type="password" /></div>
+        </div>
+        <button id="savePassword" class="btn btn-ghost text-sm px-4 py-2 mt-4">Update password</button>
+      </div>
+
+      <div class="card p-5">
+        <h3 class="font-semibold mb-1">Account</h3>
+        <p class="text-sm text-slate-500">Signed in as <span id="acctName" class="font-medium text-slate-700"></span> · <span id="acctRole" class="font-medium"></span></p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ===================== SHIFT MODAL (built in JS) ===================== -->
+<div id="modalRoot"></div>
+
+<script>
+/* =====================================================================
+   DOMAIN CONFIG (matches Salford Royal / NCA structure from the brief)
+   ===================================================================== */
+const SPEC_COLORS = { Neuro:"#6366F1", Spines:"#0E7C86", ENT:"#D97706", Emergency:"#E11D48", Other:"#64748B" };
+const SPECIALTIES  = ["Neuro","Spines","ENT","Emergency","Other"];
+
+const SUITES = {
+  "GMMTH": {
+    label:"GMMTH Suite", default:"EM3",
+    theatres:["EM1","EM2","EM3","EM4","EM5"],
+    map:{ EM1:"Emergency", EM2:"Emergency", EM3:"Emergency", EM4:"Emergency", EM5:"Emergency" }
+  },
+  "Level 1": {
+    label:"Level 1 Suite", default:"Theatre G",
+    theatres:["Theatre D","Theatre E","Theatre F","Theatre G","Theatre H","Theatre J","Theatre K"],
+    map:{ "Theatre D":"ENT", "Theatre E":"Spines", "Theatre F":"Spines", "Theatre G":"Neuro" }
+  },
+  "Level 3": {
+    label:"Level 3 Suite", default:"Theatre 5",
+    theatres:["Theatre 1","Theatre 2","Theatre 3","Theatre 4","Theatre 5","Theatre 6","Theatre 7","Theatre 8","Theatre 9","Injection Centre"],
+    map:{ "Theatre 5":"Neuro", "Theatre 6":"Neuro", "Theatre 7":"Neuro", "Theatre 9":"Neuro", "Injection Centre":"Spines" }
+  }
+};
+const SHIFT_TYPES = {
+  "Standard Day":{ start:"07:30", finish:"20:00", hours:12.5 },
+  "Twilight":    { start:"10:30", finish:"23:00", hours:12.5 },
+  "Custom":      { start:"",      finish:"",      hours:0 }
+};
+const SESSION_OPTIONS = ["Morning","Afternoon","Evening"];
+const DOW = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const CYCLE_TARGET_HOURS = 312.5; // 8-week cycle (7×3 + 1×4 shifts × 12.5h)
+
+/* =====================================================================
+   STATE + API
+   ===================================================================== */
+const state = {
+  user:null, shifts:[], procedures:[],
+  calMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+  view:"calendar", timeframe:"month",
+  filters:{ specialty:"", surgeon:"", theatre:"" }
+};
+
+async function api(action, payload={}){
+  if(!SCRIPT_URL || SCRIPT_URL.indexOf("PASTE_YOUR") === 0){
+    throw new Error("SCRIPT_URL is not set in index.html.");
+  }
+  const token = localStorage.getItem("tt_token") || "";
+  const res = await fetch(SCRIPT_URL, {
+    method:"POST",
+    // No Content-Type header -> browser sends text/plain -> a CORS "simple request"
+    // (no preflight), which Apps Script Web Apps handle cleanly from GitHub Pages.
+    body: JSON.stringify(Object.assign({ action, token }, payload))
+  });
+  if(!res.ok) throw new Error("Server responded " + res.status);
+  return res.json();
+}
+
+/* =====================================================================
+   UTILITIES
+   ===================================================================== */
+function $(id){ return document.getElementById(id); }
+function el(tag, cls, html){ const e=document.createElement(tag); if(cls) e.className=cls; if(html!=null) e.innerHTML=html; return e; }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, m=>({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m])); }
+function toast(msg, type){ const t=el("div","toast "+(type||""),esc(msg)); $("toasts").appendChild(t); setTimeout(()=>t.remove(), 3200); }
+
+function pad(n){ return String(n).padStart(2,"0"); }
+function ymd(d){ return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
+function todayStr(){ return ymd(new Date()); }
+function parseYMD(s){ const [y,m,d]=s.split("-").map(Number); return new Date(y, m-1, d); }
+function monthName(d){ return d.toLocaleDateString("en-GB",{ month:"long", year:"numeric" }); }
+
+function computeHours(start, finish){
+  if(!start || !finish) return 0;
+  const [sh,sm]=start.split(":").map(Number), [fh,fm]=finish.split(":").map(Number);
+  let mins=(fh*60+fm)-(sh*60+sm); if(mins<0) mins+=1440;
+  return Math.round((mins/60)*4)/4;
+}
+function startOfWeekMon(d){ const x=new Date(d); const day=(x.getDay()+6)%7; x.setDate(x.getDate()-day); x.setHours(0,0,0,0); return x; }
+function inRange(dateStr, from, to){ const t=parseYMD(dateStr).getTime(); return t>=from.getTime() && t<=to.getTime(); }
+function specialtyFor(suite, theatre){ const s=SUITES[suite]; return (s && s.map[theatre]) || "Other"; }
+
+/* =====================================================================
+   AUTH SCREEN
+   ===================================================================== */
+let authMode = "login";
+function initAuth(){
+  if(!SCRIPT_URL || SCRIPT_URL.indexOf("PASTE_YOUR")===0) $("configWarn").classList.remove("hidden");
+  $("tabLogin").onclick = ()=>setAuthMode("login");
+  $("tabRegister").onclick = ()=>setAuthMode("register");
+  $("authSubmit").onclick = submitAuth;
+  $("authPass").addEventListener("keydown", e=>{ if(e.key==="Enter") submitAuth(); });
+}
+function setAuthMode(m){
+  authMode=m;
+  $("tabLogin").classList.toggle("on", m==="login");
+  $("tabRegister").classList.toggle("on", m==="register");
+  $("authSubmit").textContent = m==="login" ? "Sign in" : "Create account";
+  $("authError").classList.add("hidden");
+  $("authPass").setAttribute("autocomplete", m==="login" ? "current-password" : "new-password");
+}
+async function submitAuth(){
+  const username=$("authUser").value.trim(), password=$("authPass").value;
+  const errBox=$("authError");
+  errBox.classList.add("hidden");
+  if(!username || !password){ errBox.textContent="Enter a username and password."; errBox.classList.remove("hidden"); return; }
+  $("authSubmit").disabled=true; $("authSubmit").textContent="Please wait…";
+  try{
+    const res = await api(authMode==="login" ? "login" : "register", { username, password });
+    if(!res.ok){ errBox.textContent=res.error || "Something went wrong."; errBox.classList.remove("hidden"); return; }
+    localStorage.setItem("tt_token", res.token);
+    state.user = res.user;
+    await loadData();
+    enterApp();
+  }catch(err){ errBox.textContent=err.message; errBox.classList.remove("hidden"); }
+  finally{ $("authSubmit").disabled=false; $("authSubmit").textContent = authMode==="login"?"Sign in":"Create account"; }
+}
+
+/* =====================================================================
+   BOOT
+   ===================================================================== */
+async function loadData(){
+  const res = await api("getBootstrap");
+  if(!res.ok) throw new Error(res.error || "Could not load your data.");
+  state.user = res.user;
+  state.shifts = res.shifts || [];
+  state.procedures = res.procedures || [];
+}
+function enterApp(){
+  $("authScreen").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  bindNav();
+  renderAll();
+}
+async function boot(){
+  initAuth();
+  const token = localStorage.getItem("tt_token");
+  if(token){
+    try{ await loadData(); enterApp(); return; }
+    catch(e){ localStorage.removeItem("tt_token"); }
+  }
+  $("authScreen").classList.remove("hidden");
+}
+
+/* =====================================================================
+   NAV
+   ===================================================================== */
+function bindNav(){
+  document.querySelectorAll(".navbtn[data-view]").forEach(b=>{
+    b.onclick=()=>switchView(b.dataset.view);
+  });
+  $("logoutBtn").onclick=()=>{ localStorage.removeItem("tt_token"); location.reload(); };
+}
+function switchView(v){
+  state.view=v;
+  document.querySelectorAll(".navbtn[data-view]").forEach(b=>b.classList.toggle("active", b.dataset.view===v));
+  ["calendar","analytics","settings"].forEach(name=>$("view-"+name).classList.toggle("hidden", name!==v));
+  if(v==="analytics") renderAnalytics();
+  if(v==="settings")  renderSettings();
+}
+function renderAll(){ renderHoursStrip(); renderCalendar(); }
+
+/* =====================================================================
+   CONTRACT HOURS STRIP
+   ===================================================================== */
+function renderHoursStrip(){
+  const worked = state.shifts.filter(s=>s.planStatus==="Worked");
+  const now = new Date();
+  const wkStart = startOfWeekMon(now);
+  const wkEnd = new Date(wkStart); wkEnd.setDate(wkEnd.getDate()+6); wkEnd.setHours(23,59,59,999);
+  const moStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const moEnd = new Date(now.getFullYear(), now.getMonth()+1, 0, 23,59,59,999);
+  const cycStart = new Date(now); cycStart.setDate(cycStart.getDate()-55); cycStart.setHours(0,0,0,0);
+
+  const sum = (from,to)=>worked.filter(s=>inRange(s.date,from,to)).reduce((a,s)=>a+(s.hoursWorked||0),0);
+  const hWeek = sum(wkStart,wkEnd), hMonth = sum(moStart,moEnd), hCycle = sum(cycStart,now);
+  const cyclePct = Math.min(100, Math.round(hCycle/CYCLE_TARGET_HOURS*100));
+
+  const cell = (label, value, sub, extra="") =>
+    `<div class="card p-3.5">
+       <div class="text-xs font-semibold uppercase tracking-wide text-slate-400">${label}</div>
+       <div class="stat-num tnum mt-1" style="color:var(--ink);">${value}</div>
+       <div class="text-xs text-slate-500 mt-0.5">${sub}</div>${extra}
+     </div>`;
+
+  $("hoursStrip").innerHTML =
+    cell("This week", hWeek.toFixed(1)+"h", "target ≈ 37.5h") +
+    cell("This month", hMonth.toFixed(1)+"h", worked.filter(s=>inRange(s.date,moStart,moEnd)).length+" shifts worked") +
+    cell("8-week cycle", hCycle.toFixed(1)+"h", "of "+CYCLE_TARGET_HOURS+"h target",
+      `<div class="bar-track mt-2"><div class="bar-fill" style="width:${cyclePct}%;background:var(--teal);"></div></div>`) +
+    cell("Cases logged", worked.reduce((a,s)=>a+(s.cases?s.cases.length:0),0), "all time");
+}
+
+/* =====================================================================
+   CALENDAR
+   ===================================================================== */
+function shiftsByDate(){
+  const map={};
+  state.shifts.forEach(s=>{ (map[s.date]=map[s.date]||[]).push(s); });
+  return map;
+}
+function renderCalendar(){
+  $("monthLabel").textContent = monthName(state.calMonth);
+  const body = $("calBody"); body.innerHTML="";
+  const first = new Date(state.calMonth);
+  const startPad = (first.getDay()+6)%7; // Monday-based
+  const gridStart = new Date(first); gridStart.setDate(1-startPad);
+  const byDate = shiftsByDate();
+  const pattern = state.user.weeklyPattern || { days:{}, shiftType:"Standard Day" };
+  const today = todayStr();
+
+  for(let i=0;i<42;i++){
+    const d = new Date(gridStart); d.setDate(gridStart.getDate()+i);
+    const ds = ymd(d);
+    const inMonth = d.getMonth()===state.calMonth.getMonth();
+    const cell = el("div","cal-cell"+(inMonth?"":" dim")+(ds===today?" today":""));
+    cell.dataset.date = ds;
+
+    const dateEl = el("div","cal-date"+(ds===today?" is-today":""), String(d.getDate()));
+    cell.appendChild(dateEl);
+
+    const dayShifts = byDate[ds]||[];
+    dayShifts.slice(0,3).forEach(s=>{
+      const col = SPEC_COLORS[s.specialty]||SPEC_COLORS.Other;
+      const chip = el("div","chip"+(s.planStatus==="Planned"?" planned":""));
+      if(s.planStatus==="Planned"){ chip.style.color=col; } else { chip.style.background=col; }
+      chip.innerHTML = `<span>${esc(s.specialty)}</span><span class="chip-thr">· ${esc(s.theatre||"")}</span>`;
+      chip.onclick=(e)=>{ e.stopPropagation(); openShiftModal(ds, s); };
+      cell.appendChild(chip);
+    });
+    if(dayShifts.length>3){
+      const more=el("div","text-xs text-slate-400 mt-1 pl-1", "+"+(dayShifts.length-3)+" more");
+      cell.appendChild(more);
+    }
+    // planned-from-pattern hint (only if nothing logged that day and it's a pattern day)
+    if(dayShifts.length===0 && pattern.days && pattern.days[String(d.getDay())] && inMonth){
+      const hint=el("div","chip planned mt-5"); hint.style.color="#94A3B8";
+      hint.innerHTML=`<span>Planned</span><span class="chip-thr">· ${esc(pattern.shiftType||"")}</span>`;
+      hint.onclick=(e)=>{ e.stopPropagation(); openShiftModal(ds, { planStatus:"Planned", shiftType:pattern.shiftType }); };
+      cell.appendChild(hint);
+    }
+    cell.onclick=()=>openShiftModal(ds, null);
+    body.appendChild(cell);
+  }
+  // legend
+  $("calLegend").innerHTML = SPECIALTIES.map(s=>
+    `<span class="inline-flex items-center gap-1.5 text-xs text-slate-500"><span class="spec-dot" style="background:${SPEC_COLORS[s]}"></span>${s}</span>`
+  ).join("") + `<span class="inline-flex items-center gap-1.5 text-xs text-slate-400"><span class="spec-dot" style="background:transparent;border:1px dashed #94A3B8"></span>Planned</span>`;
+}
+function bindCalendarControls(){
+  $("prevMonth").onclick=()=>{ state.calMonth.setMonth(state.calMonth.getMonth()-1); renderCalendar(); };
+  $("nextMonth").onclick=()=>{ state.calMonth.setMonth(state.calMonth.getMonth()+1); renderCalendar(); };
+  $("todayBtn").onclick=()=>{ const n=new Date(); state.calMonth=new Date(n.getFullYear(),n.getMonth(),1); renderCalendar(); };
+  $("addShiftBtn").onclick=()=>openShiftModal(todayStr(), null);
+}
+
+/* =====================================================================
+   SHIFT MODAL
+   ===================================================================== */
+function openShiftModal(dateStr, existing){
+  const base = {
+    entryId:null, date:dateStr, planStatus:"Worked", shiftType:"Standard Day",
+    startTime:SHIFT_TYPES["Standard Day"].start, finishTime:SHIFT_TYPES["Standard Day"].finish,
+    suite:"Level 3", theatre:"Theatre 5", specialty:"Neuro",
+    sessions:[], surgeons:[], scrubNurses:[], supportWorkers:[], cases:[], notes:""
+  };
+  const s = Object.assign(base, existing ? JSON.parse(JSON.stringify(existing)) : {});
+  s.date = dateStr; // keep the day clicked
+  const isExisting = !!(existing && existing.entryId);
+  // For new/planned entries, sync times to the chosen shift type
+  if(!isExisting && SHIFT_TYPES[s.shiftType] && s.shiftType!=="Custom"){
+    s.startTime = SHIFT_TYPES[s.shiftType].start; s.finishTime = SHIFT_TYPES[s.shiftType].finish;
+  }
+
+  const suiteOpts = Object.keys(SUITES).map(k=>`<option value="${k}" ${s.suite===k?"selected":""}>${SUITES[k].label}</option>`).join("");
+  const shiftOpts = Object.keys(SHIFT_TYPES).map(k=>`<option ${s.shiftType===k?"selected":""}>${k}</option>`).join("");
+
+  const overlay = el("div","overlay");
+  overlay.innerHTML = `
+    <div class="sheet">
+      <div class="sticky top-0 bg-white border-b px-5 py-3.5 flex items-center justify-between" style="border-color:var(--line);z-index:2;">
+        <div>
+          <h2 class="font-display text-lg font-semibold">${isExisting?"Edit shift":"Log shift"}</h2>
+          <p class="text-xs text-slate-500 tnum">${new Date(parseYMD(dateStr)).toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</p>
+        </div>
+        <button id="mClose" class="btn btn-ghost w-9 h-9 flex items-center justify-center">✕</button>
+      </div>
+
+      <div class="p-5 space-y-5">
+        <!-- status + date -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="field"><label>Date</label><input id="mDate" type="date" value="${s.date}"></div>
+          <div class="field"><label>Status</label>
+            <div class="seg w-full" style="display:flex;">
+              <button type="button" id="stWorked" style="flex:1" class="${s.planStatus==="Worked"?"on":""}">Worked</button>
+              <button type="button" id="stPlanned" style="flex:1" class="${s.planStatus==="Planned"?"on":""}">Planned</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- shift type + times -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="field col-span-2 sm:col-span-2"><label>Shift type</label><select id="mShiftType">${shiftOpts}</select></div>
+          <div class="field"><label>Start</label><input id="mStart" type="time" value="${s.startTime||""}"></div>
+          <div class="field"><label>Finish</label><input id="mFinish" type="time" value="${s.finishTime||""}"></div>
+        </div>
+
+        <!-- location -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="field"><label>Suite</label><select id="mSuite">${suiteOpts}</select></div>
+          <div class="field"><label>Theatre</label><select id="mTheatre"></select></div>
+          <div class="field"><label>Specialty</label><select id="mSpecialty">${SPECIALTIES.map(x=>`<option ${s.specialty===x?"selected":""}>${x}</option>`).join("")}</select></div>
+        </div>
+
+        <!-- sessions -->
+        <div class="field"><label>Sessions worked</label>
+          <div id="mSessions" class="flex gap-2">${SESSION_OPTIONS.map(o=>`
+            <button type="button" data-sess="${o}" class="btn btn-ghost text-sm px-3 py-1.5 ${s.sessions.includes(o)?"on-sess":""}" style="${s.sessions.includes(o)?"background:var(--teal);color:#fff;border-color:var(--teal);":""}">${o}</button>`).join("")}</div>
+        </div>
+
+        <!-- personnel -->
+        <div class="grid grid-cols-1 gap-3">
+          <div><div class="field"><label>Primary surgeon(s)</label></div><div id="tagSurgeons" class="taginput"></div></div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div><div class="field"><label>Scrub nurse(s)</label></div><div id="tagScrub" class="taginput"></div></div>
+            <div><div class="field"><label>Support / floor staff</label></div><div id="tagSupport" class="taginput"></div></div>
+          </div>
+        </div>
+
+        <!-- cases -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <label class="text-xs font-semibold uppercase tracking-wide text-slate-500">Cases <span id="caseCount" class="text-slate-400 normal-case font-normal"></span></label>
+            <button type="button" id="addCase" class="btn btn-ghost text-sm px-3 py-1.5">+ Add case</button>
+          </div>
+          <div id="caseList" class="space-y-2.5"></div>
+          <datalist id="procList">${state.procedures.map(p=>`<option value="${esc(p.name)}">`).join("")}</datalist>
+        </div>
+
+        <!-- notes -->
+        <div class="field"><label>Notes (optional)</label><textarea id="mNotes" rows="2" placeholder="Anything worth remembering…">${esc(s.notes||"")}</textarea></div>
+
+        <div class="text-xs text-slate-500 tnum">Estimated hours: <span id="mHours" class="font-semibold text-slate-700"></span></div>
+      </div>
+
+      <div class="sticky bottom-0 bg-white border-t px-5 py-3.5 flex items-center justify-between gap-2" style="border-color:var(--line);">
+        <button id="mDelete" class="btn btn-danger text-sm px-4 py-2 ${isExisting?"":"hidden"}">Delete</button>
+        <div class="flex gap-2 ml-auto">
+          <button id="mCancel" class="btn btn-ghost text-sm px-4 py-2">Cancel</button>
+          <button id="mSave" class="btn btn-primary text-sm px-5 py-2">Save shift</button>
+        </div>
+      </div>
+    </div>`;
+  $("modalRoot").innerHTML=""; $("modalRoot").appendChild(overlay);
+
+  // ---- working copy of arrays via tag inputs ----
+  const known = ()=>Array.from(new Set([...surg.get(),...scrub.get(),...support.get(),(state.user.username)])).filter(Boolean);
+  const surg   = makeTagInput("tagSurgeons", s.surgeons);
+  const scrub  = makeTagInput("tagScrub", s.scrubNurses);
+  const support= makeTagInput("tagSupport", s.supportWorkers);
+
+  // cascade suite -> theatre
+  function fillTheatres(selected, autoSpec){
+    const suite=$("mSuite").value; const conf=SUITES[suite];
+    $("mTheatre").innerHTML = conf.theatres.map(t=>`<option ${selected===t?"selected":""}>${t}</option>`).join("");
+    if(!selected) $("mTheatre").value = conf.default;
+    onTheatreChange(autoSpec);
+  }
+  function onTheatreChange(autoSpec){
+    if(autoSpec){ const sp=specialtyFor($("mSuite").value,$("mTheatre").value); $("mSpecialty").value=sp; }
+  }
+  fillTheatres(isExisting?s.theatre:null, !isExisting);
+  $("mSuite").onchange=()=>fillTheatres(null, true);
+  $("mTheatre").onchange=()=>onTheatreChange(true);
+
+  // shift type -> times
+  $("mShiftType").onchange=()=>{
+    const t=SHIFT_TYPES[$("mShiftType").value];
+    if($("mShiftType").value!=="Custom"){ $("mStart").value=t.start; $("mFinish").value=t.finish; }
+    updateHours();
+  };
+  $("mStart").oninput=updateHours; $("mFinish").oninput=updateHours;
+  function updateHours(){ $("mHours").textContent = computeHours($("mStart").value,$("mFinish").value).toFixed(2)+"h"; }
+  updateHours();
+
+  // status toggle
+  let planStatus = s.planStatus;
+  $("stWorked").onclick=()=>{ planStatus="Worked"; $("stWorked").classList.add("on"); $("stPlanned").classList.remove("on"); };
+  $("stPlanned").onclick=()=>{ planStatus="Planned"; $("stPlanned").classList.add("on"); $("stWorked").classList.remove("on"); };
+
+  // sessions toggle
+  const sessSet = new Set(s.sessions);
+  $("mSessions").querySelectorAll("[data-sess]").forEach(b=>{
+    b.onclick=()=>{
+      const v=b.dataset.sess;
+      if(sessSet.has(v)){ sessSet.delete(v); b.style.cssText=""; } 
+      else { sessSet.add(v); b.style.cssText="background:var(--teal);color:#fff;border-color:var(--teal);"; }
+    };
+  });
+
+  // cases
+  const cases = JSON.parse(JSON.stringify(s.cases||[]));
+  function renderCases(){
+    const list=$("caseList"); list.innerHTML="";
+    $("caseCount").textContent = cases.length ? "· "+cases.length : "";
+    if(!cases.length){ list.appendChild(el("div","text-sm text-slate-400 italic py-1","No cases added yet.")); }
+    cases.forEach((c,idx)=>{
+      const col=SPEC_COLORS[c.specialty]||SPEC_COLORS.Other;
+      const card=el("div","case-card"); card.style.borderLeftColor=col;
+      card.innerHTML=`
+        <div class="flex items-start justify-between gap-2 mb-2">
+          <span class="text-xs font-semibold text-slate-400">Case ${idx+1}</span>
+          <button type="button" data-del="${idx}" class="text-slate-300 hover:text-rose-500 text-sm font-bold">✕</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div class="field sm:col-span-2"><label>Procedure</label><input list="procList" data-f="name" data-i="${idx}" value="${esc(c.name||"")}" placeholder="Start typing…"></div>
+          <div class="field"><label>Specialty</label><select data-f="specialty" data-i="${idx}">${SPECIALTIES.map(x=>`<option ${c.specialty===x?"selected":""}>${x}</option>`).join("")}</select></div>
+          <div></div>
+          <div class="field"><label>Scrubbed by</label><input data-f="scrubbedBy" data-i="${idx}" list="peopleList" value="${esc((c.scrubbedBy||[]).join(", "))}" placeholder="names, comma-separated"></div>
+          <div class="field"><label>Floored by</label><input data-f="flooredBy" data-i="${idx}" list="peopleList" value="${esc((c.flooredBy||[]).join(", "))}" placeholder="names, comma-separated"></div>
+        </div>`;
+      list.appendChild(card);
+    });
+    // people datalist for scrub/floor suggestions
+    let dl=$("peopleList"); if(!dl){ dl=el("datalist"); dl.id="peopleList"; list.appendChild(dl); }
+    dl.innerHTML = known().map(n=>`<option value="${esc(n)}">`).join("");
+
+    list.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{ cases.splice(+b.dataset.del,1); renderCases(); });
+    list.querySelectorAll("[data-f]").forEach(inp=>{
+      inp.onchange=()=>{
+        const i=+inp.dataset.i, f=inp.dataset.f;
+        if(f==="scrubbedBy"||f==="flooredBy") cases[i][f]=inp.value.split(",").map(x=>x.trim()).filter(Boolean);
+        else cases[i][f]=inp.value;
+        if(f==="specialty") renderCases();
+      };
+    });
+  }
+  $("addCase").onclick=()=>{ cases.push({ name:"", specialty:$("mSpecialty").value, scrubbedBy:[], flooredBy:[] }); renderCases(); };
+  renderCases();
+
+  // close/save/delete
+  const close=()=>$("modalRoot").innerHTML="";
+  overlay.onclick=(e)=>{ if(e.target===overlay) close(); };
+  $("mClose").onclick=close; $("mCancel").onclick=close;
+
+  $("mDelete").onclick=async ()=>{
+    if(!isExisting) return;
+    if(!confirm("Delete this shift? This can't be undone.")) return;
+    try{
+      const r=await api("deleteShift",{ entryId:s.entryId });
+      if(!r.ok) return toast(r.error,"err");
+      state.shifts = state.shifts.filter(x=>x.entryId!==s.entryId);
+      close(); renderAll(); toast("Shift deleted");
+    }catch(err){ toast(err.message,"err"); }
+  };
+
+  $("mSave").onclick=async ()=>{
+    const shift={
+      entryId:s.entryId, date:$("mDate").value, planStatus,
+      shiftType:$("mShiftType").value, startTime:$("mStart").value, finishTime:$("mFinish").value,
+      suite:$("mSuite").value, theatre:$("mTheatre").value, specialty:$("mSpecialty").value,
+      sessions:[...sessSet], surgeons:surg.get(), scrubNurses:scrub.get(), supportWorkers:support.get(),
+      cases: cases.filter(c=>c.name && c.name.trim()),
+      hoursWorked: computeHours($("mStart").value,$("mFinish").value), notes:$("mNotes").value.trim()
+    };
+    if(!shift.date) return toast("Please choose a date.","err");
+    $("mSave").disabled=true; $("mSave").textContent="Saving…";
+    try{
+      const r=await api("saveShift",{ shift });
+      if(!r.ok){ toast(r.error,"err"); return; }
+      shift.entryId=r.entryId;
+      // save any new procedure names to the shared library
+      const existingNames=new Set(state.procedures.map(p=>p.name.toLowerCase()));
+      for(const c of shift.cases){
+        if(c.name && !existingNames.has(c.name.toLowerCase())){
+          await api("addProcedure",{ name:c.name, specialty:c.specialty });
+          state.procedures.push({ name:c.name, specialty:c.specialty }); existingNames.add(c.name.toLowerCase());
+        }
+      }
+      // upsert into local state
+      const i=state.shifts.findIndex(x=>x.entryId===shift.entryId);
+      if(i>=0) state.shifts[i]=shift; else state.shifts.push(shift);
+      close(); renderAll(); if(state.view==="analytics") renderAnalytics();
+      toast(r.mode==="updated"?"Shift updated":"Shift logged","ok");
+    }catch(err){ toast(err.message,"err"); }
+    finally{ $("mSave").disabled=false; $("mSave").textContent="Save shift"; }
+  };
+}
+
+/* Tag input factory: returns { get:()=>[...] } */
+function makeTagInput(containerId, initial){
+  const box=$(containerId); let tags=[...(initial||[])];
+  const input=el("input"); input.placeholder="type a name, press Enter";
+  function render(){
+    box.innerHTML="";
+    tags.forEach((t,i)=>{
+      const chip=el("span","tag"); chip.innerHTML=`${esc(t)} <button type="button" aria-label="remove">×</button>`;
+      chip.querySelector("button").onclick=()=>{ tags.splice(i,1); render(); };
+      box.appendChild(chip);
+    });
+    box.appendChild(input); 
+  }
+  function add(v){ v=v.trim(); if(v && !tags.some(t=>t.toLowerCase()===v.toLowerCase())) tags.push(v); }
+  input.addEventListener("keydown",e=>{
+    if(e.key==="Enter"||e.key===","){ e.preventDefault(); add(input.value); input.value=""; render(); input.focus(); }
+    else if(e.key==="Backspace" && !input.value && tags.length){ tags.pop(); render(); input.focus(); }
+  });
+  input.addEventListener("blur",()=>{ if(input.value.trim()){ add(input.value); input.value=""; render(); } });
+  box.addEventListener("click",()=>input.focus());
+  render();
+  return { get:()=>tags.slice() };
+}
+
+/* =====================================================================
+   ANALYTICS
+   ===================================================================== */
+function bindAnalyticsControls(){
+  $("tfSeg").querySelectorAll("[data-tf]").forEach(b=>{
+    b.onclick=()=>{ state.timeframe=b.dataset.tf; $("tfSeg").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b)); renderAnalytics(); };
+  });
+  ["fSpecialty","fSurgeon","fTheatre"].forEach(id=>{
+    $(id).onchange=()=>{ state.filters={ specialty:$("fSpecialty").value, surgeon:$("fSurgeon").value, theatre:$("fTheatre").value }; renderAnalytics(); };
+  });
+}
+function timeframeRange(){
+  const now=new Date();
+  if(state.timeframe==="week"){ const a=startOfWeekMon(now); const b=new Date(a); b.setDate(b.getDate()+6); b.setHours(23,59,59,999); return [a,b]; }
+  if(state.timeframe==="month"){ return [new Date(now.getFullYear(),now.getMonth(),1), new Date(now.getFullYear(),now.getMonth()+1,0,23,59,59,999)]; }
+  if(state.timeframe==="year"){ return [new Date(now.getFullYear(),0,1), new Date(now.getFullYear(),11,31,23,59,59,999)]; }
+  return [new Date(2000,0,1), new Date(2100,0,1)];
+}
+function populateFilters(){
+  const surgeons=new Set(), theatres=new Set();
+  state.shifts.forEach(s=>{ (s.surgeons||[]).forEach(x=>surgeons.add(x)); if(s.theatre) theatres.add(s.theatre); });
+  const opt=(v,sel)=>`<option value="${esc(v)}" ${sel===v?"selected":""}>${v||"All"}</option>`;
+  $("fSpecialty").innerHTML = opt("",state.filters.specialty)+SPECIALTIES.map(x=>opt(x,state.filters.specialty)).join("");
+  $("fSurgeon").innerHTML   = opt("",state.filters.surgeon)+[...surgeons].sort().map(x=>opt(x,state.filters.surgeon)).join("");
+  $("fTheatre").innerHTML   = opt("",state.filters.theatre)+[...theatres].sort().map(x=>opt(x,state.filters.theatre)).join("");
+}
+function renderAnalytics(){
+  populateFilters();
+  const [from,to]=timeframeRange();
+  let data = state.shifts.filter(s=>s.planStatus==="Worked" && inRange(s.date,from,to));
+  const f=state.filters;
+  if(f.specialty) data=data.filter(s=>s.specialty===f.specialty);
+  if(f.theatre)   data=data.filter(s=>s.theatre===f.theatre);
+  if(f.surgeon)   data=data.filter(s=>(s.surgeons||[]).includes(f.surgeon));
+
+  const totalShifts=data.length;
+  const allCases=[]; data.forEach(s=>(s.cases||[]).forEach(c=>allCases.push({ ...c, shift:s })));
+  const totalCases=allCases.length;
+  const totalHours=data.reduce((a,s)=>a+(s.hoursWorked||0),0);
+
+  const body=$("analyticsBody");
+  if(!totalShifts){
+    body.innerHTML=`<div class="card p-10 text-center text-slate-400">
+      <p class="font-medium text-slate-500 mb-1">Nothing logged in this period yet.</p>
+      <p class="text-sm">Log a worked shift on the calendar and your insights will appear here.</p></div>`;
+    return;
+  }
+
+  // aggregates
+  const bySpecialtyShifts=count(data,s=>s.specialty);
+  const bySpecialtyCases =count(allCases,c=>c.specialty);
+  const bySuite=count(data,s=>s.suite);
+  const byTheatre=count(data,s=>s.theatre);
+
+  // cases by surgeon (a surgeon can appear on a shift; attribute that shift's cases to each surgeon)
+  const surgeonCaseCounts={};
+  data.forEach(s=>{ (s.surgeons||[]).forEach(sg=>{ surgeonCaseCounts[sg]=(surgeonCaseCounts[sg]||0)+(s.cases?s.cases.length:0); }); });
+  // team frequency (shifts shared)
+  const scrubFreq={}, supportFreq={}, surgeonFreq={};
+  data.forEach(s=>{
+    (s.scrubNurses||[]).forEach(n=>scrubFreq[n]=(scrubFreq[n]||0)+1);
+    (s.supportWorkers||[]).forEach(n=>supportFreq[n]=(supportFreq[n]||0)+1);
+    (s.surgeons||[]).forEach(n=>surgeonFreq[n]=(surgeonFreq[n]||0)+1);
+  });
+
+  body.innerHTML = `
+    <div class="grid grid-cols-3 gap-3 mb-4">
+      ${statCard("Lists (shifts)", totalShifts)}
+      ${statCard("Cases", totalCases)}
+      ${statCard("Hours", totalHours.toFixed(1))}
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      ${panel("Specialty distribution", specialtyBars(bySpecialtyShifts, totalShifts, "shifts") + `<div class="mt-3 pt-3 border-t" style="border-color:var(--line)"></div>` + specialtyBars(bySpecialtyCases, totalCases, "cases"))}
+      ${panel("Suite &amp; theatre", barList(bySuite, totalShifts, "var(--ink)") + `<div class="text-xs font-semibold uppercase tracking-wide text-slate-400 mt-4 mb-2">By theatre</div>` + rankList(byTheatre))}
+      ${panel("Cases by surgeon", rankList(surgeonCaseCounts))}
+      ${panel("Team — who you worked with", 
+        `<div class="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-1">Scrub partners</div>${rankList(scrubFreq," shifts")}
+         <div class="text-xs font-semibold uppercase tracking-wide text-slate-400 mt-4 mb-1">Support / floor</div>${rankList(supportFreq," shifts")}
+         <div class="text-xs font-semibold uppercase tracking-wide text-slate-400 mt-4 mb-1">Surgeons</div>${rankList(surgeonFreq," lists")}`)}
+    </div>`;
+}
+
+function count(arr, keyFn){ const m={}; arr.forEach(x=>{ const k=keyFn(x)||"—"; m[k]=(m[k]||0)+1; }); return m; }
+function statCard(label,val){ return `<div class="card p-4 text-center"><div class="stat-num tnum">${val}</div><div class="text-xs font-semibold uppercase tracking-wide text-slate-400 mt-1">${label}</div></div>`; }
+function panel(title,inner){ return `<div class="card p-5"><h3 class="font-display font-semibold mb-3">${title}</h3>${inner}</div>`; }
+
+function specialtyBars(map,total,unit){
+  return SPECIALTIES.filter(s=>map[s]).map(s=>{
+    const v=map[s], pct=total?Math.round(v/total*100):0;
+    return `<div class="mb-2.5">
+      <div class="flex justify-between text-sm mb-1"><span class="inline-flex items-center gap-1.5"><span class="spec-dot" style="background:${SPEC_COLORS[s]}"></span>${s}</span><span class="tnum text-slate-500">${v} ${unit} · ${pct}%</span></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${SPEC_COLORS[s]}"></div></div>
+    </div>`;
+  }).join("") || `<p class="text-sm text-slate-400">No ${unit}.</p>`;
+}
+function barList(map,total,color){
+  const entries=Object.entries(map).sort((a,b)=>b[1]-a[1]);
+  return entries.map(([k,v])=>{ const pct=total?Math.round(v/total*100):0;
+    return `<div class="mb-2.5"><div class="flex justify-between text-sm mb-1"><span>${esc(k)}</span><span class="tnum text-slate-500">${v} · ${pct}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${color}"></div></div></div>`;
+  }).join("");
+}
+function rankList(map, suffix=""){
+  const entries=Object.entries(map).filter(([k])=>k&&k!=="—").sort((a,b)=>b[1]-a[1]);
+  if(!entries.length) return `<p class="text-sm text-slate-400">No data yet.</p>`;
+  const max=entries[0][1];
+  return entries.slice(0,8).map(([k,v])=>`
+    <div class="rank-row"><span class="text-sm truncate pr-2">${esc(k)}</span>
+      <span class="inline-flex items-center gap-2"><span class="bar-track" style="width:70px"><span class="bar-fill" style="display:block;width:${Math.round(v/max*100)}%;background:var(--teal)"></span></span><span class="tnum text-sm font-semibold w-8 text-right">${v}${suffix?'<span class="text-slate-400 font-normal">'+suffix+'</span>':''}</span></span>
+    </div>`).join("");
+}
+
+/* =====================================================================
+   SETTINGS
+   ===================================================================== */
+function renderSettings(){
+  $("acctName").textContent = state.user.username;
+  $("acctRole").textContent = state.user.role;
+  $("defaultShiftType").value = state.user.defaultShiftType || "Standard Day";
+  const pat = state.user.weeklyPattern || { days:{} };
+  $("patternDays").innerHTML = DOW.map((d,i)=>{
+    const on = pat.days && pat.days[String(i)];
+    return `<button type="button" data-day="${i}" class="btn ${on?"btn-primary":"btn-ghost"} text-sm px-3 py-2" style="min-width:52px">${d}</button>`;
+  }).join("");
+  $("patternDays").querySelectorAll("[data-day]").forEach(b=>{
+    b.onclick=()=>{ b.classList.toggle("btn-primary"); b.classList.toggle("btn-ghost"); };
+  });
+  $("savePattern").onclick=savePattern;
+  $("savePassword").onclick=savePassword;
+}
+async function savePattern(){
+  const days={};
+  $("patternDays").querySelectorAll("[data-day]").forEach(b=>{ if(b.classList.contains("btn-primary")) days[b.dataset.day]=true; });
+  const weeklyPattern={ days, shiftType:$("defaultShiftType").value };
+  try{
+    const r=await api("updateProfile",{ weeklyPattern, defaultShiftType:$("defaultShiftType").value });
+    if(!r.ok) return toast(r.error,"err");
+    state.user=r.user; toast("Pattern saved","ok"); renderCalendar();
+  }catch(err){ toast(err.message,"err"); }
+}
+async function savePassword(){
+  const currentPassword=$("pwCurrent").value, newPassword=$("pwNew").value;
+  if(!currentPassword||!newPassword) return toast("Fill in both fields.","err");
+  try{
+    const r=await api("changePassword",{ currentPassword, newPassword });
+    if(!r.ok) return toast(r.error,"err");
+    $("pwCurrent").value=""; $("pwNew").value=""; toast("Password updated","ok");
+  }catch(err){ toast(err.message,"err"); }
+}
+
+/* =====================================================================
+   INIT
+   ===================================================================== */
+bindCalendarControls();
+bindAnalyticsControls();
+boot();
+</script>
+</body>
+</html>
