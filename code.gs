@@ -24,7 +24,7 @@ const SPREADSHEET_ID   = "";            // "" = use the Sheet this script is bou
 const USERS_TAB        = "Users";
 const PROC_TAB         = "Procedures";
 const SESSIONS_TAB     = "Sessions";
-const SESSION_TTL_DAYS = 30;            // how long a login stays valid
+const SESSION_TTL_DAYS = 365;           // how long a login stays valid (remember-this-device)
 
 // Column layout for each user's private log tab
 const LOG_HEADERS = [
@@ -249,7 +249,15 @@ function handleLogin(req) {
   const attempt = hashPassword(user.salt, req.password || "");
   if (attempt !== user.passwordHash) return { ok: false, error: "Incorrect username or password." };
   const token = issueToken(user.username);
-  return { ok: true, token: token, user: publicUser(user) };
+  // Return the full bootstrap in the SAME response so the app needs only one
+  // round-trip to sign in (Apps Script requests are slow, so this matters).
+  return {
+    ok: true,
+    token: token,
+    user: publicUser(user),
+    procedures: readProcedures(),
+    shifts: readShifts(user)
+  };
 }
 
 function handleChangePassword(req) {
